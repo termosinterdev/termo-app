@@ -1,9 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { SERVICES } from '../constants';
-import { PageRoute, Product } from '../types';
-import { fetchFavoriteProducts, mapStrapiProduct } from '../api';
-import { ProductCard } from '../components/ProductCard';
-import { Settings, Wrench, Microscope, Flame, ArrowRight, CheckCircle2, Loader2, ChevronLeft, ChevronRight } from 'lucide-react';
+import { PageRoute } from '../types';
+import { Settings, Wrench, Microscope, Flame, ArrowRight, CheckCircle2, ChevronLeft, ChevronRight } from 'lucide-react';
 
 interface HomeProps {
   navigate: (route: string) => void;
@@ -40,9 +38,25 @@ const carouselSlides = [
   }
 ];
 
+const highlightCards = [
+  {
+    id: 1,
+    image: "/imagens/destaque-1.jpg",
+    alt: "Peças sinterizadas automotivas em aço",
+  },
+  {
+    id: 2,
+    image: "/imagens/destaque-2.jpg",
+    alt: "Buchas sinterizadas em bronze",
+  },
+  {
+    id: 3,
+    image: "/imagens/destaque-3.jpg",
+    alt: "Componentes sinterizados roscados",
+  },
+];
+
 export const Home: React.FC<HomeProps> = ({ navigate }) => {
-  const [featuredProducts, setFeaturedProducts] = useState<Product[]>([]);
-  const [loadingProducts, setLoadingProducts] = useState(true);
   const [currentSlide, setCurrentSlide] = useState(0);
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
@@ -66,20 +80,6 @@ export const Home: React.FC<HomeProps> = ({ navigate }) => {
     setCurrentSlide((prev) => (prev - 1 + carouselSlides.length) % carouselSlides.length);
     startTimer();
   };
-
-  useEffect(() => {
-    const loadProducts = async () => {
-      setLoadingProducts(true);
-      const strapiProducts = await fetchFavoriteProducts();
-      
-      const mappedProducts: Product[] = strapiProducts.map(mapStrapiProduct);
-      
-      setFeaturedProducts(mappedProducts);
-      setLoadingProducts(false);
-    };
-
-    loadProducts();
-  }, []);
 
   return (
     <div className="flex flex-col min-h-screen bg-[#0f0f0f]">
@@ -332,31 +332,45 @@ export const Home: React.FC<HomeProps> = ({ navigate }) => {
             </button>
           </div>
 
-          {loadingProducts ? (
-            <div className="flex flex-col items-center justify-center py-20 border border-white/5 bg-white/5">
-              <Loader2 size={48} className="text-termo-yellow animate-spin mb-4" />
-              <p className="text-gray-500 font-bold uppercase tracking-wider text-sm">Carregando destaques...</p>
-            </div>
-          ) : featuredProducts.length === 0 ? (
-            <div className="flex flex-col items-center justify-center py-20 border border-white/10 bg-white/5 text-center px-6">
-              <p className="text-gray-400 text-lg font-medium mb-6">
-                Explore nosso catálogo completo de peças sinterizadas.
-              </p>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6 md:gap-8">
+            {highlightCards.map((card, index) => (
               <button
+                key={card.id}
+                type="button"
                 onClick={() => navigate(PageRoute.CATALOG)}
-                className="inline-flex items-center gap-3 px-8 py-4 bg-termo-yellow text-termo-dark font-black uppercase tracking-widest hover:bg-white transition-colors group text-sm"
+                aria-label={`${card.alt} — ver no catálogo`}
+                className={`group relative block w-full aspect-[4/5] overflow-hidden bg-[#141414] text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-termo-yellow ${
+                  index === 1 ? 'md:mt-12' : ''
+                }`}
               >
-                Acessar o Catálogo
-                <ArrowRight size={18} className="group-hover:translate-x-1 transition-transform" />
+                {/* Raw photo */}
+                <img
+                  src={card.image}
+                  alt={card.alt}
+                  loading="lazy"
+                  className="absolute inset-0 w-full h-full object-cover brightness-[0.85] transition-all duration-700 ease-out group-hover:scale-110 group-hover:brightness-100"
+                />
+
+                {/* Soft bottom shade so the call-to-action stays readable */}
+                <div className="absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t from-black/80 via-black/30 to-transparent opacity-70 group-hover:opacity-100 transition-opacity duration-500" />
+
+                {/* Framing corners */}
+                <span className="absolute top-4 left-4 w-8 h-8 border-t-2 border-l-2 border-termo-yellow opacity-0 -translate-x-2 -translate-y-2 group-hover:opacity-100 group-hover:translate-x-0 group-hover:translate-y-0 transition-all duration-500" />
+                <span className="absolute bottom-4 right-4 w-8 h-8 border-b-2 border-r-2 border-termo-yellow opacity-0 translate-x-2 translate-y-2 group-hover:opacity-100 group-hover:translate-x-0 group-hover:translate-y-0 transition-all duration-500" />
+
+                {/* Call to action */}
+                <div className="absolute inset-x-0 bottom-0 p-6 flex items-center justify-between">
+                  <span className="flex items-center gap-3 text-white font-black uppercase tracking-[0.2em] text-xs translate-y-1 group-hover:translate-y-0 transition-transform duration-500">
+                    <span className="block h-0.5 w-6 bg-termo-yellow group-hover:w-10 transition-all duration-500" />
+                    Ver no catálogo
+                  </span>
+                  <span className="flex items-center justify-center w-11 h-11 rounded-full bg-termo-yellow text-termo-dark scale-90 group-hover:scale-100 group-hover:bg-white transition-all duration-500">
+                    <ArrowRight size={18} className="group-hover:translate-x-0.5 transition-transform" />
+                  </span>
+                </div>
               </button>
-            </div>
-          ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
-              {featuredProducts.map((product) => (
-                <ProductCard key={product.id} product={product} navigate={navigate} />
-              ))}
-            </div>
-          )}
+            ))}
+          </div>
 
           <button 
               onClick={() => navigate(PageRoute.CATALOG)}
