@@ -8,7 +8,7 @@ interface AboutProps {
 
 const timelineData = [
   {
-    year: '1953',
+    year: '1996',
     title: 'A Fundação',
     description: 'Início das atividades focadas em soluções inovadoras para a indústria brasileira, marcando o nascimento de uma tradição em metalurgia.',
     image: 'https://images.unsplash.com/photo-1581091226825-a6a2a5aee158?auto=format&fit=crop&q=80&w=800'
@@ -274,11 +274,10 @@ export const About: React.FC<AboutProps> = ({ navigate }) => {
                 <button
                   key={process.id}
                   onClick={() => setActiveProcess(process.id)}
-                  className={`flex items-center gap-4 px-6 py-5 text-left transition-all duration-200 border-b border-white/10 last:border-b-0 group relative overflow-hidden flex-1 ${
-                    activeProcess === process.id
+                  className={`flex items-center gap-4 px-6 py-5 text-left transition-all duration-200 border-b border-white/10 last:border-b-0 group relative overflow-hidden flex-1 ${activeProcess === process.id
                       ? 'bg-termo-yellow text-termo-dark'
                       : 'text-gray-400 hover:text-white hover:bg-white/5'
-                  }`}
+                    }`}
                 >
                   <span className={`font-mono text-xs font-black ${activeProcess === process.id ? 'text-termo-dark/50' : 'text-white/20'}`}>
                     {process.number}
@@ -300,11 +299,10 @@ export const About: React.FC<AboutProps> = ({ navigate }) => {
               {processesData.map((process) => (
                 <div
                   key={process.id}
-                  className={`absolute inset-0 transition-all duration-500 ${
-                    activeProcess === process.id
+                  className={`absolute inset-0 transition-all duration-500 ${activeProcess === process.id
                       ? 'opacity-100 translate-x-0 pointer-events-auto'
                       : 'opacity-0 translate-x-8 pointer-events-none'
-                  }`}
+                    }`}
                 >
                   <img
                     src={process.image}

@@ -19,7 +19,7 @@ export const Footer: React.FC<FooterProps> = ({ navigate }) => {
               </span>
             </div>
             <p className="text-gray-400 text-sm leading-relaxed mb-6">
-              Indústria brasileira referência em metalurgia do pó. Inovação, qualidade e precisão em cada componente produzido desde 1953.
+              Indústria brasileira referência em metalurgia do pó. Inovação, qualidade e precisão em cada componente produzido desde 1996.
             </p>
             <div className="flex space-x-4">
               <a href="#" className="text-gray-400 hover:text-termo-yellow transition-colors"><Linkedin size={20} /></a>
