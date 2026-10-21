@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Product, PageRoute } from '../types';
 import { fetchProducts, fetchProductById, mapStrapiProduct } from '../api';
 import { ArrowLeft, Ruler, Loader2, Info, CheckCircle2, ChevronRight, Car } from 'lucide-react';
-import { DIMENSION_LABELS, DIMENSION_ALIASES, extractProductMeta, getCleanProductName } from '../components/DimensionCard';
+import { extractDimensions, extractProductMeta, getCleanProductName } from '../components/DimensionCard';
 import { ProductCodeBadges } from '../components/ProductCodeBadges';
 
 interface ProductDetailProps {
@@ -12,7 +12,6 @@ interface ProductDetailProps {
 
 export const ProductDetail: React.FC<ProductDetailProps> = ({ productId, navigate }) => {
   const [product, setProduct] = useState<Product | null>(null);
-  const [allProducts, setAllProducts] = useState<Product[]>([]);
   const [relatedProducts, setRelatedProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -22,7 +21,7 @@ export const ProductDetail: React.FC<ProductDetailProps> = ({ productId, navigat
     const loadData = async () => {
       setLoading(true);
       try {
-        // 1. Tenta carregar o produto específico diretamente (resposta rápida ~50ms)
+        // 1. Tenta carregar o produto específico diretamente (ou do cache em memória)
         const directProd = await fetchProductById(productId);
         if (directProd) {
           const mapped = mapStrapiProduct(directProd);
@@ -30,10 +29,9 @@ export const ProductDetail: React.FC<ProductDetailProps> = ({ productId, navigat
           setLoading(false);
         }
 
-        // 2. Busca lista para os produtos relacionados
+        // 2. Busca lista para os produtos relacionados (usa cache se já carregado)
         const strapiProducts = await fetchProducts();
         const mappedProducts: Product[] = strapiProducts.map(mapStrapiProduct);
-        setAllProducts(mappedProducts);
 
         if (!directProd) {
           const foundProduct = mappedProducts.find(p => 
@@ -68,42 +66,7 @@ export const ProductDetail: React.FC<ProductDetailProps> = ({ productId, navigat
   // Extração de dimensões
   const dimensionEntries = useMemo(() => {
     if (!product) return [];
-    const entries: { key: string; label: string; short: string; val: string }[] = [];
-    const processed = new Set<string>();
-
-    let parsedSpecs: any = product.specs;
-    if (typeof parsedSpecs === 'string') {
-      try { parsedSpecs = JSON.parse(parsedSpecs); } catch { parsedSpecs = {}; }
-    }
-
-    Object.entries(DIMENSION_LABELS).forEach(([dimKey, meta]) => {
-      const val = (product as any)[dimKey] ||
-                  (product.dimensions && (product.dimensions as any)[dimKey]) ||
-                  (parsedSpecs && typeof parsedSpecs === 'object' && parsedSpecs[dimKey]);
-      const isZero = val === '0' || val === '0.0' || val === '0.000' || parseFloat(String(val)) === 0;
-      if (val !== null && val !== undefined && String(val).trim() !== '' && !isZero) {
-        processed.add(dimKey);
-        entries.push({ key: dimKey, label: meta.label, short: meta.short, val: String(val) });
-      }
-    });
-
-    const source = product.dimensions || parsedSpecs;
-    if (source && typeof source === 'object') {
-      Object.entries(source).forEach(([rawKey, rawVal]) => {
-        const normalizedKey = rawKey.toLowerCase().replace(/[\s\-_.]/g, '');
-        const standardKey = DIMENSION_ALIASES[normalizedKey];
-        if (standardKey && !processed.has(standardKey)) {
-          const meta = DIMENSION_LABELS[standardKey];
-          const isZero = rawVal === '0' || rawVal === '0.0' || rawVal === '0.000' || parseFloat(String(rawVal)) === 0;
-          if (meta && rawVal !== null && rawVal !== undefined && String(rawVal).trim() !== '' && !isZero) {
-            processed.add(standardKey);
-            entries.push({ key: standardKey, label: meta.label, short: meta.short, val: String(rawVal) });
-          }
-        }
-      });
-    }
-
-    return entries;
+    return extractDimensions(product);
   }, [product]);
 
   // Metadados gerais e lista de aplicações
@@ -227,7 +190,7 @@ export const ProductDetail: React.FC<ProductDetailProps> = ({ productId, navigat
                 </div>
               )}
 
-              {/* Montadoras e Marca / Sistema em caixinhas bonitinhas */}
+              {/* Montadoras e Marca / Sistema */}
               {((productMeta?.montadorasList && productMeta.montadorasList.length > 0) || 
                 (productMeta?.marcasList && productMeta.marcasList.length > 0)) && (
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">

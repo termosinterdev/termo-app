@@ -3,23 +3,26 @@ import { Navbar } from './components/Navbar';
 import { Footer } from './components/Footer';
 import { Home } from './pages/Home';
 import { Catalog } from './pages/Catalog';
-import { Admin } from './pages/Admin';
 import { ProductDetail } from './pages/ProductDetail';
 import { About } from './pages/About';
 import { PageRoute } from './types';
+import { STRAPI_URL } from './api';
 
+const normalizeRoute = (rawRoute: string): string => {
+  const clean = rawRoute.replace(/^#\/?/, '').replace(/^\//, '').trim();
+  if (!clean || clean === 'home') return PageRoute.HOME;
+  return `/${clean}`;
+};
 
 const getHashRoute = (): string => {
   if (typeof window === 'undefined') return PageRoute.HOME;
-  const raw = window.location.hash.replace(/^#\/?/, '').trim();
-  return raw || PageRoute.HOME;
+  return normalizeRoute(window.location.hash);
 };
 
 const pageTitles: Record<string, string> = {
   [PageRoute.HOME]: 'Termosinter | Metalurgia do Pó',
   [PageRoute.CATALOG]: 'Catálogo Técnico | Termosinter',
   [PageRoute.ABOUT]: 'A Empresa | Termosinter',
-  [PageRoute.ADMIN]: 'Admin | Termosinter',
 };
 
 const App: React.FC = () => {
@@ -27,8 +30,12 @@ const App: React.FC = () => {
 
   useEffect(() => {
     const handleHashChange = () => {
-      const hash = getHashRoute();
-      setCurrentRoute(hash);
+      const route = getHashRoute();
+      if (route === PageRoute.ADMIN) {
+        window.location.href = `${STRAPI_URL}/admin`;
+        return;
+      }
+      setCurrentRoute(route);
     };
 
     handleHashChange();
@@ -39,42 +46,36 @@ const App: React.FC = () => {
 
   // Atualizar título da aba conforme rota
   useEffect(() => {
-    const cleanRoute = currentRoute.replace(/^#\/?/, '').replace(/^\//, '');
-    if (cleanRoute.startsWith('product/')) {
+    if (currentRoute.startsWith('/product/')) {
       document.title = 'Detalhe do Produto | Termosinter';
     } else {
-      const routeKey = `/${cleanRoute}`;
-      document.title = pageTitles[routeKey] || 'Termosinter | Metalurgia do Pó';
+      document.title = pageTitles[currentRoute] || 'Termosinter | Metalurgia do Pó';
     }
   }, [currentRoute]);
 
   const navigate = (route: string) => {
-    const clean = route.replace(/^#\/?/, '');
-    window.location.hash = clean;
+    const normalized = normalizeRoute(route);
+    if (normalized === PageRoute.ADMIN) {
+      window.location.href = `${STRAPI_URL}/admin`;
+      return;
+    }
+    window.location.hash = normalized === PageRoute.HOME ? '/' : normalized;
     window.scrollTo(0, 0);
   };
 
   const renderPage = () => {
-    const cleanRoute = currentRoute.replace(/^#\/?/, '').replace(/^\//, '');
-
-    if (cleanRoute.startsWith('product/')) {
-      const productIdStr = cleanRoute.split('/')[1];
+    if (currentRoute.startsWith('/product/')) {
+      const productIdStr = currentRoute.slice('/product/'.length);
       if (productIdStr) {
         return <ProductDetail productId={productIdStr} navigate={navigate} />;
       }
     }
 
-    if (cleanRoute === '' || cleanRoute === 'home') {
-      return <Home navigate={navigate} />;
-    }
-    if (cleanRoute === 'catalogo') {
+    if (currentRoute === PageRoute.CATALOG) {
       return <Catalog navigate={navigate} />;
     }
-    if (cleanRoute === 'sobre') {
+    if (currentRoute === PageRoute.ABOUT) {
       return <About navigate={navigate} />;
-    }
-    if (cleanRoute === 'admin') {
-      return <Admin />;
     }
 
     return <Home navigate={navigate} />;
@@ -82,11 +83,11 @@ const App: React.FC = () => {
 
   return (
     <div className="min-h-screen flex flex-col font-sans text-termo-dark bg-gray-50 selection:bg-termo-yellow selection:text-termo-dark">
-      {currentRoute !== PageRoute.ADMIN && <Navbar currentRoute={currentRoute} navigate={navigate} />}
+      <Navbar currentRoute={currentRoute} navigate={navigate} />
       <main className="flex-grow">
         {renderPage()}
       </main>
-      {currentRoute !== PageRoute.ADMIN && <Footer navigate={navigate} />}
+      <Footer navigate={navigate} />
     </div>
   );
 };

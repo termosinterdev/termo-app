@@ -2,8 +2,7 @@ import React, { useEffect, useMemo } from 'react';
 import { Product } from '../types';
 import { ArrowRight, Car, Info, ShieldCheck, Ruler, X } from 'lucide-react';
 import { 
-  DIMENSION_LABELS,
-  DIMENSION_ALIASES,
+  extractDimensions,
   extractProductMeta, 
   getCleanProductName 
 } from './DimensionCard';
@@ -38,46 +37,7 @@ export const ProductQuickViewModal: React.FC<ProductQuickViewModalProps> = ({
 
   const cleanTitle = getCleanProductName(product.name);
   const meta = useMemo(() => extractProductMeta(product), [product]);
-
-  // Extração de cotas dimensionais principais
-  const dimensionEntries = useMemo(() => {
-    const entries: { key: string; label: string; short: string; val: string }[] = [];
-    const processed = new Set<string>();
-
-    let parsedSpecs: any = product.specs;
-    if (typeof parsedSpecs === 'string') {
-      try { parsedSpecs = JSON.parse(parsedSpecs); } catch { parsedSpecs = {}; }
-    }
-
-    Object.entries(DIMENSION_LABELS).forEach(([dimKey, dimMeta]) => {
-      const val = (product as any)[dimKey] ||
-                  (product.dimensions && (product.dimensions as any)[dimKey]) ||
-                  (parsedSpecs && typeof parsedSpecs === 'object' && parsedSpecs[dimKey]);
-      const isZero = val === '0' || val === '0.0' || val === '0.000' || parseFloat(String(val)) === 0;
-      if (val !== null && val !== undefined && String(val).trim() !== '' && !isZero) {
-        processed.add(dimKey);
-        entries.push({ key: dimKey, label: dimMeta.label, short: dimMeta.short, val: String(val) });
-      }
-    });
-
-    const source = product.dimensions || parsedSpecs;
-    if (source && typeof source === 'object') {
-      Object.entries(source).forEach(([rawKey, rawVal]) => {
-        const normalizedKey = rawKey.toLowerCase().replace(/[\s\-_.]/g, '');
-        const standardKey = DIMENSION_ALIASES[normalizedKey];
-        if (standardKey && !processed.has(standardKey)) {
-          const dimMeta = DIMENSION_LABELS[standardKey];
-          const isZero = rawVal === '0' || rawVal === '0.0' || rawVal === '0.000' || parseFloat(String(rawVal)) === 0;
-          if (dimMeta && rawVal !== null && rawVal !== undefined && String(rawVal).trim() !== '' && !isZero) {
-            processed.add(standardKey);
-            entries.push({ key: standardKey, label: dimMeta.label, short: dimMeta.short, val: String(rawVal) });
-          }
-        }
-      });
-    }
-
-    return entries;
-  }, [product]);
+  const dimensionEntries = useMemo(() => extractDimensions(product), [product]);
 
   const handleGoToProduct = () => {
     onClose();
@@ -88,6 +48,9 @@ export const ProductQuickViewModal: React.FC<ProductQuickViewModalProps> = ({
     <div
       className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-black/80 backdrop-blur-sm animate-fadeIn"
       onClick={onClose}
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="quick-view-title"
     >
       <div 
         className="bg-white rounded-2xl shadow-2xl border border-gray-200 w-full max-w-2xl max-h-[90vh] flex flex-col overflow-hidden relative"
@@ -105,7 +68,7 @@ export const ProductQuickViewModal: React.FC<ProductQuickViewModalProps> = ({
                 Visualização Rápida • Catálogo Técnico
               </span>
             </div>
-            <h2 className="text-xl sm:text-2xl font-display font-black text-white leading-tight">
+            <h2 id="quick-view-title" className="text-xl sm:text-2xl font-display font-black text-white leading-tight">
               {cleanTitle}
             </h2>
             <ProductCodeBadges product={product} dark size="md" className="pt-0.5" />
@@ -158,7 +121,7 @@ export const ProductQuickViewModal: React.FC<ProductQuickViewModalProps> = ({
             </div>
           )}
 
-          {/* 2. Montadoras em caixinhas bonitinhas com cursor normal */}
+          {/* 2. Montadoras */}
           {meta.montadorasList && meta.montadorasList.length > 0 && (
             <div className="space-y-3">
               <div className="flex items-center gap-2 pb-1.5 border-b border-gray-100">
@@ -180,7 +143,7 @@ export const ProductQuickViewModal: React.FC<ProductQuickViewModalProps> = ({
             </div>
           )}
 
-          {/* 3. Marca / Sistema em caixinhas bonitinhas com cursor normal */}
+          {/* 3. Marca / Sistema */}
           {meta.marcasList && meta.marcasList.length > 0 && (
             <div className="space-y-3">
               <div className="flex items-center gap-2 pb-1.5 border-b border-gray-100">

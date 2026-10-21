@@ -1,7 +1,7 @@
 import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { fetchProducts, fetchApplications, mapStrapiProduct, StrapiApplication } from '../api';
 import { Product, ApplicationItem } from '../types';
-import { DimensionCard, DIMENSION_LABELS, getFullProductCode } from '../components/DimensionCard';
+import { DimensionCard, DIMENSION_LABELS, getFullProductCode, isBearingCode, matchesProductCode } from '../components/DimensionCard';
 import { ApplicationDetailCard } from '../components/ApplicationDetailCard';
 import { ProductQuickViewModal } from '../components/ProductQuickViewModal';
 import { 
@@ -44,11 +44,8 @@ const getDimensionRank = (p: Product): number => {
 
 const getFilterIndex = (p: Product, filterCodes: string[]): number => {
   if (filterCodes.length === 0) return -1;
-  const base = (p.codigoligacaoproduto || p.code?.split('-')[0] || '').toLowerCase().trim();
-  const code = (p.code || '').toLowerCase().trim();
   for (let i = 0; i < filterCodes.length; i++) {
-    const fc = filterCodes[i].toLowerCase().trim();
-    if (base === fc || code === fc || code.startsWith(`${fc}-`) || code.startsWith(fc)) {
+    if (matchesProductCode(p, filterCodes[i])) {
       return i;
     }
   }
@@ -141,20 +138,22 @@ export const Catalog: React.FC<CatalogProps> = ({ navigate }) => {
 
       if (!map.has(key)) {
         const pieceCodesSet = new Set<string>();
-        if (a.itemmotriz?.trim()) pieceCodesSet.add(a.itemmotriz.trim());
-        if (a.itemcoletor?.trim()) pieceCodesSet.add(a.itemcoletor.trim());
-        if (a.itemintermediario1?.trim()) pieceCodesSet.add(a.itemintermediario1.trim());
-        if (a.itemintermediario2?.trim()) pieceCodesSet.add(a.itemintermediario2.trim());
-        if (a.itemintermediario3?.trim()) pieceCodesSet.add(a.itemintermediario3.trim());
+        const addPiece = (raw?: string) => {
+          const val = (raw || '').trim();
+          if (val && !isBearingCode(val)) pieceCodesSet.add(val);
+        };
+        addPiece(a.itemmotriz);
+        addPiece(a.itemcoletor);
+        addPiece(a.itemintermediario1);
+        addPiece(a.itemintermediario2);
+        addPiece(a.itemintermediario3);
         if (loc) {
           loc.split('-').forEach(part => {
             const p = part.trim();
-            if (p && /^[0-9A-Za-z]+$/.test(p)) pieceCodesSet.add(p);
+            if (p && /^[0-9A-Za-z]+$/.test(p) && !isBearingCode(p)) pieceCodesSet.add(p);
           });
         }
-        if (a.codigoligacaoproduto?.trim()) {
-          pieceCodesSet.add(a.codigoligacaoproduto.trim());
-        }
+        addPiece(a.codigoligacaoproduto);
 
         map.set(key, {
           id: a.id || key,
@@ -171,8 +170,9 @@ export const Catalog: React.FC<CatalogProps> = ({ navigate }) => {
         });
       } else {
         const item = map.get(key)!;
-        if (a.codigoligacaoproduto?.trim() && !item.pieceCodes.includes(a.codigoligacaoproduto.trim())) {
-          item.pieceCodes.push(a.codigoligacaoproduto.trim());
+        const cod = a.codigoligacaoproduto?.trim();
+        if (cod && !isBearingCode(cod) && !item.pieceCodes.includes(cod)) {
+          item.pieceCodes.push(cod);
         }
       }
     });
@@ -223,15 +223,7 @@ export const Catalog: React.FC<CatalogProps> = ({ navigate }) => {
     const list = products.filter(product => {
       // Se houver filtro de peças ativado pelo modal de aplicação
       if (productCodesFilter.length > 0) {
-        const matchAny = productCodesFilter.some(pc => {
-          const cleanPc = pc.toLowerCase().trim();
-          if (product.codigoligacaoproduto && product.codigoligacaoproduto.toLowerCase().trim() === cleanPc) return true;
-          if (product.code) {
-            const c = product.code.toLowerCase().trim();
-            return c === cleanPc || c.startsWith(`${cleanPc}-`) || c.startsWith(cleanPc);
-          }
-          return false;
-        });
+        const matchAny = productCodesFilter.some(pc => matchesProductCode(product, pc));
         if (!matchAny) return false;
       }
 

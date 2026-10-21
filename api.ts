@@ -2,7 +2,7 @@ export const STRAPI_URL = import.meta.env.VITE_STRAPI_URL || 'http://localhost:1
 
 export const FALLBACK_IMAGE = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='600' height='600' viewBox='0 0 600 600'%3E%3Crect width='600' height='600' fill='%23f3f4f6'/%3E%3Cg transform='translate(300,300)'%3E%3Ccircle r='120' fill='none' stroke='%23d1d5db' stroke-width='8'/%3E%3Ccircle r='45' fill='none' stroke='%23d1d5db' stroke-width='8'/%3E%3Cline x1='0' y1='-45' x2='0' y2='-120' stroke='%23d1d5db' stroke-width='6'/%3E%3Cline x1='45' y1='0' x2='120' y2='0' stroke='%23d1d5db' stroke-width='6'/%3E%3Cline x1='0' y1='45' x2='0' y2='120' stroke='%23d1d5db' stroke-width='6'/%3E%3Cline x1='-45' y1='0' x2='-120' y2='0' stroke='%23d1d5db' stroke-width='6'/%3E%3C/g%3E%3Ctext x='300' y='480' text-anchor='middle' font-family='system-ui,sans-serif' font-size='14' font-weight='600' fill='%239ca3af' letter-spacing='3'%3ESEM IMAGEM%3C/text%3E%3C/svg%3E";
 
-const normalizeDim = (val: any) => {
+const normalizeDim = (val: unknown): string | undefined => {
   if (val === null || val === undefined) return undefined;
   const s = String(val).trim();
   if (!s || s === '0.000' || s === '0' || s === '0.0' || parseFloat(s) === 0) return undefined;
@@ -28,7 +28,8 @@ export const mapStrapiProduct = (sp: StrapiProduct | any) => {
 
   let resolvedMaterial = '';
   if (sp.material && String(sp.material).trim() && String(sp.material).trim().toLowerCase() !== 'diversos') {
-    resolvedMaterial = String(sp.material).trim().toUpperCase();
+    const rawMat = String(sp.material).trim().toUpperCase();
+    resolvedMaterial = rawMat === 'BR' ? 'BRONZE' : rawMat === 'FE' ? 'FERRO' : rawMat;
   }
   if (!resolvedMaterial && sp.specs) {
     let s = sp.specs;
@@ -51,7 +52,7 @@ export const mapStrapiProduct = (sp: StrapiProduct | any) => {
     documentId: sp.documentId,
     code: sp.code,
     name: sp.name,
-    category: (sp.category?.name as any) || (sp.category?.data?.attributes?.name as any) || fallbackCategory,
+    category: (sp.category?.name as string) || (sp.category?.data?.attributes?.name as string) || fallbackCategory,
     description: sp.applied || 'Produto com alta durabilidade e precisão dimensional.',
     applied: sp.applied || '',
     material: resolvedMaterial,
@@ -138,40 +139,64 @@ interface StrapiResponse<T> {
       pageSize: number;
       pageCount: number;
       total: number;
-    }
-  }
+    };
+  };
 }
 
-export const fetchProducts = async (): Promise<StrapiProduct[]> => {
-  try {
-    let allProducts: StrapiProduct[] = [];
-    let page = 1;
-    let totalPages = 1;
-    const pageSize = 500;
+// Cache em memória com deduplicação de chamadas concorrentes
+let cachedProducts: StrapiProduct[] | null = null;
+let inflightProductsPromise: Promise<StrapiProduct[]> | null = null;
 
-    while (page <= totalPages) {
-      const response = await fetch(`${STRAPI_URL}/api/produtos?pagination[page]=${page}&pagination[pageSize]=${pageSize}&populate=*`);
-      if (!response.ok) {
-        throw new Error(`Erro ao buscar produtos: ${response.statusText}`);
-      }
-      const json: StrapiResponse<StrapiProduct[]> = await response.json();
-      if (json.data && Array.isArray(json.data)) {
-        allProducts = allProducts.concat(json.data);
-      }
-      totalPages = json.meta?.pagination?.pageCount || 1;
-      page++;
-    }
+let cachedApplications: StrapiApplication[] | null = null;
+let inflightApplicationsPromise: Promise<StrapiApplication[]> | null = null;
 
-    return allProducts;
-  } catch (error) {
-    console.error('Erro na API:', error);
-    return [];
+export const fetchProducts = async (forceRefresh = false): Promise<StrapiProduct[]> => {
+  if (!forceRefresh && cachedProducts && cachedProducts.length > 0) {
+    return cachedProducts;
   }
+  if (!forceRefresh && inflightProductsPromise) {
+    return inflightProductsPromise;
+  }
+
+  inflightProductsPromise = (async () => {
+    try {
+      let allProducts: StrapiProduct[] = [];
+      let page = 1;
+      let totalPages = 1;
+      const pageSize = 500;
+
+      while (page <= totalPages) {
+        const response = await fetch(
+          `${STRAPI_URL}/api/produtos?pagination[page]=${page}&pagination[pageSize]=${pageSize}&populate=*`
+        );
+        if (!response.ok) {
+          throw new Error(`Erro ao buscar produtos (${response.status}): ${response.statusText}`);
+        }
+        const json: StrapiResponse<StrapiProduct[]> = await response.json();
+        if (json.data && Array.isArray(json.data)) {
+          allProducts = allProducts.concat(json.data);
+        }
+        totalPages = json.meta?.pagination?.pageCount || 1;
+        page++;
+      }
+
+      if (allProducts.length > 0) {
+        cachedProducts = allProducts;
+      }
+      return allProducts;
+    } catch (error) {
+      console.error('Erro na API ao carregar produtos:', error);
+      return cachedProducts || [];
+    } finally {
+      inflightProductsPromise = null;
+    }
+  })();
+
+  return inflightProductsPromise;
 };
 
 export const fetchFavoriteProducts = async (): Promise<StrapiProduct[]> => {
   try {
-    // Tenta buscar filtrando por isFavorite no Strapi
     const response = await fetch(`${STRAPI_URL}/api/produtos?filters[isFavorite][$eq]=true&populate=*`);
     if (response.ok) {
       const json: StrapiResponse<StrapiProduct[]> = await response.json();
@@ -183,14 +208,12 @@ export const fetchFavoriteProducts = async (): Promise<StrapiProduct[]> => {
     console.warn('Filtro isFavorite direto na API falhou, tentando fallback:', err);
   }
 
-  // Fallback 1: Buscar todos os produtos e filtrar no frontend (caso o endpoint não aceite o filtro ou campo seja isFavorite / isMain)
   try {
     const allProducts = await fetchProducts();
     const favorites = allProducts.filter(p => p.isFavorite === true || p.isMain === true);
     if (favorites.length > 0) {
       return favorites;
     }
-    // Fallback 2: Se nenhum estiver com flag ainda na API de prod, retorna os 3 primeiros para a Home continuar funcionando
     return allProducts.slice(0, 3);
   } catch (error) {
     console.error('Erro ao buscar favoritos:', error);
@@ -202,27 +225,38 @@ export const fetchMainProducts = fetchFavoriteProducts;
 
 export const fetchProductById = async (id: number | string): Promise<StrapiProduct | null> => {
   try {
+    if (cachedProducts && cachedProducts.length > 0) {
+      const fromCache = cachedProducts.find(
+        p =>
+          p.id === Number(id) ||
+          String(p.id) === String(id) ||
+          p.documentId === String(id) ||
+          p.code?.toLowerCase() === String(id).toLowerCase()
+      );
+      if (fromCache) return fromCache;
+    }
+
     const isNum = !isNaN(Number(id));
     if (isNum) {
-      const fallbackId = await fetch(`${STRAPI_URL}/api/produtos?filters[id][$eq]=${id}&populate=*`);
+      const fallbackId = await fetch(`${STRAPI_URL}/api/produtos?filters[id][$eq]=${encodeURIComponent(String(id))}&populate=*`);
       if (fallbackId.ok) {
         const json = await fallbackId.json();
         if (json.data && json.data.length > 0) return json.data[0];
       }
     }
-    const response = await fetch(`${STRAPI_URL}/api/produtos/${id}?populate=*`);
+    const response = await fetch(`${STRAPI_URL}/api/produtos/${encodeURIComponent(String(id))}?populate=*`);
     if (response.ok) {
       const json: { data: StrapiProduct } = await response.json();
       if (json.data) return json.data;
     }
-    const fallbackCode = await fetch(`${STRAPI_URL}/api/produtos?filters[code][$eq]=${id}&populate=*`);
+    const fallbackCode = await fetch(`${STRAPI_URL}/api/produtos?filters[code][$eq]=${encodeURIComponent(String(id))}&populate=*`);
     if (fallbackCode.ok) {
       const json = await fallbackCode.json();
       if (json.data && json.data.length > 0) return json.data[0];
     }
     return null;
   } catch (error) {
-    console.error('Erro na API:', error);
+    console.error('Erro na API ao carregar produto:', error);
     return null;
   }
 };
@@ -242,29 +276,47 @@ export interface StrapiApplication {
   codigoligacaoproduto?: string;
 }
 
-export const fetchApplications = async (): Promise<StrapiApplication[]> => {
-  try {
-    let allApps: StrapiApplication[] = [];
-    let page = 1;
-    let totalPages = 1;
-    const pageSize = 1000;
-
-    while (page <= totalPages) {
-      const response = await fetch(`${STRAPI_URL}/api/aplicacoes?pagination[page]=${page}&pagination[pageSize]=${pageSize}`);
-      if (!response.ok) {
-        throw new Error(`Erro ao buscar aplicações: ${response.statusText}`);
-      }
-      const json: StrapiResponse<StrapiApplication[]> = await response.json();
-      if (json.data && Array.isArray(json.data)) {
-        allApps = allApps.concat(json.data);
-      }
-      totalPages = json.meta?.pagination?.pageCount || 1;
-      page++;
-    }
-
-    return allApps;
-  } catch (error) {
-    console.error('Erro ao buscar aplicações:', error);
-    return [];
+export const fetchApplications = async (forceRefresh = false): Promise<StrapiApplication[]> => {
+  if (!forceRefresh && cachedApplications && cachedApplications.length > 0) {
+    return cachedApplications;
   }
+  if (!forceRefresh && inflightApplicationsPromise) {
+    return inflightApplicationsPromise;
+  }
+
+  inflightApplicationsPromise = (async () => {
+    try {
+      let allApps: StrapiApplication[] = [];
+      let page = 1;
+      let totalPages = 1;
+      const pageSize = 1000;
+
+      while (page <= totalPages) {
+        const response = await fetch(
+          `${STRAPI_URL}/api/aplicacoes?pagination[page]=${page}&pagination[pageSize]=${pageSize}`
+        );
+        if (!response.ok) {
+          throw new Error(`Erro ao buscar aplicações (${response.status}): ${response.statusText}`);
+        }
+        const json: StrapiResponse<StrapiApplication[]> = await response.json();
+        if (json.data && Array.isArray(json.data)) {
+          allApps = allApps.concat(json.data);
+        }
+        totalPages = json.meta?.pagination?.pageCount || 1;
+        page++;
+      }
+
+      if (allApps.length > 0) {
+        cachedApplications = allApps;
+      }
+      return allApps;
+    } catch (error) {
+      console.error('Erro ao buscar aplicações:', error);
+      return cachedApplications || [];
+    } finally {
+      inflightApplicationsPromise = null;
+    }
+  })();
+
+  return inflightApplicationsPromise;
 };

@@ -8,7 +8,7 @@ interface AboutProps {
 
 const timelineData = [
   {
-    year: '1996',
+    year: '1953',
     title: 'A Fundação',
     description: 'Início das atividades focadas em soluções inovadoras para a indústria brasileira, marcando o nascimento de uma tradição em metalurgia.',
     image: 'https://images.unsplash.com/photo-1581091226825-a6a2a5aee158?auto=format&fit=crop&q=80&w=800'

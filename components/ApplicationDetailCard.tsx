@@ -1,7 +1,14 @@
 import React, { useEffect, useMemo } from 'react';
 import { Product, ApplicationItem } from '../types';
 import { X, Ruler, ArrowUpRight, Layers } from 'lucide-react';
-import { DIMENSION_LABELS, DIMENSION_ALIASES, extractProductMeta, getCleanProductName, getFullProductCode } from './DimensionCard';
+import {
+  extractDimensions,
+  extractProductMeta,
+  getCleanProductName,
+  getFullProductCode,
+  isBearingCode,
+  matchesProductCode
+} from './DimensionCard';
 import { ProductCodeBadges } from './ProductCodeBadges';
 
 interface ApplicationDetailCardProps {
@@ -10,46 +17,6 @@ interface ApplicationDetailCardProps {
   onClose: () => void;
   onViewInProducts?: (pieceCodes: string[]) => void;
   navigate?: (route: string) => void;
-}
-
-// Extrai entradas de dimensão de um produto, filtrando zeros
-function extractDimensions(p: Product) {
-  const entries: { key: string; label: string; short: string; val: string }[] = [];
-  const processed = new Set<string>();
-
-  let parsedSpecs: any = p.specs;
-  if (typeof parsedSpecs === 'string') {
-    try { parsedSpecs = JSON.parse(parsedSpecs); } catch { parsedSpecs = {}; }
-  }
-
-  Object.entries(DIMENSION_LABELS).forEach(([dimKey, meta]) => {
-    const val = (p as any)[dimKey] ||
-                (p.dimensions && (p.dimensions as any)[dimKey]) ||
-                (parsedSpecs && typeof parsedSpecs === 'object' && parsedSpecs[dimKey]);
-    const isZero = val === '0' || val === '0.0' || val === '0.000' || parseFloat(String(val)) === 0;
-    if (val !== null && val !== undefined && String(val).trim() !== '' && !isZero) {
-      processed.add(dimKey);
-      entries.push({ key: dimKey, label: meta.label, short: meta.short, val: String(val) });
-    }
-  });
-
-  const source = p.dimensions || parsedSpecs;
-  if (source && typeof source === 'object') {
-    Object.entries(source).forEach(([rawKey, rawVal]) => {
-      const normalizedKey = rawKey.toLowerCase().replace(/[\s\-_.]/g, '');
-      const standardKey = DIMENSION_ALIASES[normalizedKey];
-      if (standardKey && !processed.has(standardKey)) {
-        const meta = DIMENSION_LABELS[standardKey];
-        const isZero = rawVal === '0' || rawVal === '0.0' || rawVal === '0.000' || parseFloat(String(rawVal)) === 0;
-        if (meta && rawVal !== null && rawVal !== undefined && String(rawVal).trim() !== '' && !isZero) {
-          processed.add(standardKey);
-          entries.push({ key: standardKey, label: meta.label, short: meta.short, val: String(rawVal) });
-        }
-      }
-    });
-  }
-
-  return entries;
 }
 
 // Extrai a tag de dimensão específica (STD, 2X, 3X) para componentes dependentes
@@ -70,6 +37,7 @@ export function getTagDimensao(code?: string, appCode?: string): string {
 interface PieceSlot {
   title: string;
   code: string;
+  isBearing: boolean;
   products: Product[];
   standardProduct?: Product;
 }
@@ -99,15 +67,8 @@ export const ApplicationDetailCard: React.FC<ApplicationDetailCardProps> = ({
 
     const getMatchingProds = (code: string): Product[] => {
       const clean = code.trim().toLowerCase();
-      if (!clean) return [];
-      const matched = allProducts.filter(p => {
-        if (p.codigoligacaoproduto && p.codigoligacaoproduto.trim().toLowerCase() === clean) return true;
-        if (p.code) {
-          const c = p.code.toLowerCase().trim();
-          return c === clean || c.startsWith(`${clean}-`) || c.startsWith(clean);
-        }
-        return false;
-      });
+      if (!clean || isBearingCode(clean)) return [];
+      const matched = allProducts.filter(p => matchesProductCode(p, clean));
 
       // Remove duplicatas por id
       const unique = new Map<number, Product>();
@@ -142,7 +103,8 @@ export const ApplicationDetailCard: React.FC<ApplicationDetailCardProps> = ({
 
     const createSlot = (title: string, rawCode: string): PieceSlot => {
       const code = rawCode.trim();
-      const prods = getMatchingProds(code);
+      const bearing = isBearingCode(code);
+      const prods = bearing ? [] : getMatchingProds(code);
       const stdProd = prods.find(p => {
         const { tag, fullCode } = getFullProductCode(p.code, p.name);
         const c = (p.code || '').trim().toUpperCase();
@@ -152,6 +114,7 @@ export const ApplicationDetailCard: React.FC<ApplicationDetailCardProps> = ({
       return {
         title,
         code,
+        isBearing: bearing,
         products: prods,
         standardProduct: stdProd
       };
@@ -159,39 +122,40 @@ export const ApplicationDetailCard: React.FC<ApplicationDetailCardProps> = ({
 
     if (application.itemmotriz && application.itemmotriz.trim()) {
       const code = application.itemmotriz.trim();
-      usedCodes.add(code);
+      usedCodes.add(code.toLowerCase());
       slots.push(createSlot('Motriz', code));
     }
 
     if (application.itemcoletor && application.itemcoletor.trim()) {
       const code = application.itemcoletor.trim();
-      usedCodes.add(code);
+      usedCodes.add(code.toLowerCase());
       slots.push(createSlot('Coletor', code));
     }
 
     if (application.itemintermediario1 && application.itemintermediario1.trim()) {
       const code = application.itemintermediario1.trim();
-      usedCodes.add(code);
+      usedCodes.add(code.toLowerCase());
       slots.push(createSlot('Intermediário 1', code));
     }
 
     if (application.itemintermediario2 && application.itemintermediario2.trim()) {
       const code = application.itemintermediario2.trim();
-      usedCodes.add(code);
+      usedCodes.add(code.toLowerCase());
       slots.push(createSlot('Intermediário 2', code));
     }
 
     if (application.itemintermediario3 && application.itemintermediario3.trim()) {
       const code = application.itemintermediario3.trim();
-      usedCodes.add(code);
+      usedCodes.add(code.toLowerCase());
       slots.push(createSlot('Intermediário 3', code));
     }
 
     // Se houver mais códigos em pieceCodes que não entraram nos slots nomeados
     if (application.pieceCodes) {
       application.pieceCodes.forEach((code, idx) => {
-        if (!usedCodes.has(code)) {
-          usedCodes.add(code);
+        const norm = code.trim().toLowerCase();
+        if (norm && !isBearingCode(norm) && !usedCodes.has(norm)) {
+          usedCodes.add(norm);
           slots.push(createSlot(`Intermediário ${idx + 1}`, code));
         }
       });
@@ -201,9 +165,18 @@ export const ApplicationDetailCard: React.FC<ApplicationDetailCardProps> = ({
   }, [application, allProducts]);
 
   const hasAnyProducts = pieceSlots.some(s => s.products.length > 0);
+  const validPieceCodes = useMemo(
+    () => application.pieceCodes.filter(c => !isBearingCode(c)),
+    [application.pieceCodes]
+  );
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 md:p-10">
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 md:p-10"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="app-detail-title"
+    >
       {/* Backdrop */}
       <div
         className="fixed inset-0 bg-black/75 backdrop-blur-sm transition-opacity"
@@ -232,7 +205,7 @@ export const ApplicationDetailCard: React.FC<ApplicationDetailCardProps> = ({
                 </span>
               )}
             </div>
-            <h2 className="text-lg sm:text-xl font-display font-black text-white leading-snug">
+            <h2 id="app-detail-title" className="text-lg sm:text-xl font-display font-black text-white leading-snug">
               {application.aplicacaocatalogo}
             </h2>
           </div>
@@ -256,9 +229,8 @@ export const ApplicationDetailCard: React.FC<ApplicationDetailCardProps> = ({
                 Peças do Conjunto desta Aplicação
               </h3>
             </div>
-            {/* Ajuste solicitado: '3 posições' > x peças */}
             <span className="text-xs font-mono text-gray-500 font-bold">
-              {pieceSlots.length} {pieceSlots.length === 1 ? 'peça' : 'peças'}
+              {pieceSlots.length} {pieceSlots.length === 1 ? 'posição' : 'posições'}
             </span>
           </div>
 
@@ -276,7 +248,7 @@ export const ApplicationDetailCard: React.FC<ApplicationDetailCardProps> = ({
 
                 return (
                   <div key={sIdx} className="bg-gray-50 border border-gray-200 rounded-xl p-4 sm:p-5 space-y-4">
-                    {/* Header do item: 'Lado Padrão: x' e botão de redirecionamento para produtos */}
+                    {/* Header do item: 'Lado x' e botão de redirecionamento para produtos */}
                     <div className="flex items-center justify-between flex-wrap gap-2">
                       <div className="flex items-center gap-2">
                         <span className="w-2.5 h-2.5 rounded-full bg-termo-yellow" />
@@ -298,7 +270,14 @@ export const ApplicationDetailCard: React.FC<ApplicationDetailCardProps> = ({
                       )}
                     </div>
 
-                    {slot.products.length === 0 ? (
+                    {slot.isBearing ? (
+                      <div className="bg-white rounded-lg p-3 border border-gray-200 text-xs text-gray-600 flex items-center justify-between gap-2">
+                        <span>Esta posição utiliza <strong>Rolamento</strong> (não utiliza bucha sinterizada).</span>
+                        <span className="px-2 py-0.5 bg-gray-100 border border-gray-300 text-gray-700 font-mono font-bold rounded text-[11px] uppercase">
+                          ROLAMENTO
+                        </span>
+                      </div>
+                    ) : slot.products.length === 0 ? (
                       <div className="bg-white rounded-lg p-3 border border-gray-200 text-xs text-gray-500 italic flex items-center justify-between gap-2">
                         <span>Peça cadastrada na aplicação, medidas sob consulta com nossa engenharia.</span>
                         {slot.code && (
@@ -367,11 +346,11 @@ export const ApplicationDetailCard: React.FC<ApplicationDetailCardProps> = ({
           )}
 
           {/* Botão no rodapé do modal para ver todos os itens da aplicação na aba produtos */}
-          {hasAnyProducts && onViewInProducts && (
+          {hasAnyProducts && onViewInProducts && validPieceCodes.length > 0 && (
             <button
               type="button"
               onClick={() => {
-                onViewInProducts(application.pieceCodes);
+                onViewInProducts(validPieceCodes);
               }}
               className="w-full flex items-center justify-center gap-2 py-3.5 px-4 bg-termo-yellow hover:bg-termo-yellowDark text-termo-dark font-black text-xs uppercase tracking-wider rounded-xl transition-all shadow-md mt-4"
             >

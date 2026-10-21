@@ -22,9 +22,9 @@ export const Footer: React.FC<FooterProps> = ({ navigate }) => {
               Indústria brasileira referência em metalurgia do pó. Inovação, qualidade e precisão em cada componente produzido desde 1996.
             </p>
             <div className="flex space-x-4">
-              <a href="#" className="text-gray-400 hover:text-termo-yellow transition-colors"><Linkedin size={20} /></a>
-              <a href="#" className="text-gray-400 hover:text-termo-yellow transition-colors"><Instagram size={20} /></a>
-              <a href="#" className="text-gray-400 hover:text-termo-yellow transition-colors"><Facebook size={20} /></a>
+              <span className="text-gray-400 hover:text-termo-yellow transition-colors cursor-pointer" aria-label="LinkedIn"><Linkedin size={20} /></span>
+              <span className="text-gray-400 hover:text-termo-yellow transition-colors cursor-pointer" aria-label="Instagram"><Instagram size={20} /></span>
+              <span className="text-gray-400 hover:text-termo-yellow transition-colors cursor-pointer" aria-label="Facebook"><Facebook size={20} /></span>
             </div>
           </div>
 
@@ -33,6 +33,7 @@ export const Footer: React.FC<FooterProps> = ({ navigate }) => {
             <ul className="space-y-3 text-sm text-gray-400">
               <li><button onClick={() => navigate(PageRoute.HOME)} className="hover:text-white transition-colors">Início</button></li>
               <li><button onClick={() => navigate(PageRoute.CATALOG)} className="hover:text-white transition-colors">Catálogo de Produtos</button></li>
+              <li><button onClick={() => navigate(PageRoute.ABOUT)} className="hover:text-white transition-colors">A Empresa</button></li>
               <li className="pt-2">
                 <a
                   href="https://termosinter.ind.br/admin/auth"
@@ -112,8 +113,8 @@ export const Footer: React.FC<FooterProps> = ({ navigate }) => {
         <div className="border-t border-gray-800 pt-8 flex flex-col md:flex-row justify-between items-center text-xs text-gray-500">
           <p>&copy; {new Date().getFullYear()} Termosinter Indústria Metalúrgica Ltda. Todos os direitos reservados.</p>
           <div className="mt-4 md:mt-0 flex gap-6">
-            <a href="#" className="hover:text-white">Política de Privacidade</a>
-            <a href="#" className="hover:text-white">Termos de Uso</a>
+            <span className="hover:text-white cursor-pointer">Política de Privacidade</span>
+            <span className="hover:text-white cursor-pointer">Termos de Uso</span>
           </div>
         </div>
       </div>

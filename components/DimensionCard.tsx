@@ -1,12 +1,19 @@
 import React from 'react';
 import { Product } from '../types';
-import { Ruler, Star, Car, ChevronRight, Info } from 'lucide-react';
+import { Star, ChevronRight, Info } from 'lucide-react';
 import { ProductCodeBadges } from './ProductCodeBadges';
 
 interface DimensionCardProps {
   product: Product;
   navigate: (route: string) => void;
   onOpenDetail?: () => void;
+}
+
+export interface DimensionEntry {
+  key: string;
+  label: string;
+  short: string;
+  val: string;
 }
 
 export const DIMENSION_LABELS: Record<string, { label: string; short: string }> = {
@@ -46,6 +53,78 @@ export const DIMENSION_ALIASES: Record<string, string> = {
   hpesmin: 'hpesmin', hpes_min: 'hpesmin', altura_pescoco_minima: 'hpesmin', altura_pescoco_min: 'hpesmin',
   hpesmax: 'hpesmax', hpes_max: 'hpesmax', altura_pescoco_maxima: 'hpesmax', altura_pescoco_max: 'hpesmax',
 };
+
+// Identifica se o código na tabela de aplicação representa um rolamento ("rol" ou "rol.")
+export function isBearingCode(code?: string): boolean {
+  if (!code) return false;
+  return /^rol\.?$/i.test(code.trim());
+}
+
+// Verifica se um produto corresponde a um código de ligação/peça de aplicação
+export function matchesProductCode(product: Product, rawTargetCode: string): boolean {
+  const clean = rawTargetCode.trim().toLowerCase();
+  if (!clean || isBearingCode(clean)) return false;
+
+  const padded = /^\d+$/.test(clean) && clean.length < 4 ? clean.padStart(4, '0') : clean;
+
+  if (product.codigoligacaoproduto) {
+    const lig = product.codigoligacaoproduto.trim().toLowerCase();
+    if (lig === clean || lig === padded) return true;
+  }
+
+  if (product.code) {
+    const c = product.code.trim().toLowerCase();
+    if (c === clean || c === padded) return true;
+    if (c.startsWith(`${clean}-`) || c.startsWith(`${padded}-`)) return true;
+    // Variantes legadas de 6 dígitos (ex: 172403 para código base 1724)
+    if (c.length === clean.length + 2 && c.startsWith(clean) && /^0[2-9]$/.test(c.slice(clean.length))) {
+      return true;
+    }
+  }
+
+  return false;
+}
+
+// Extrai entradas de dimensão de um produto (fonte única de verdade para todo o app)
+export function extractDimensions(product: Product): DimensionEntry[] {
+  const entries: DimensionEntry[] = [];
+  const processed = new Set<string>();
+
+  let parsedSpecs: any = product.specs;
+  if (typeof parsedSpecs === 'string') {
+    try { parsedSpecs = JSON.parse(parsedSpecs); } catch { parsedSpecs = {}; }
+  }
+
+  const isZeroVal = (v: unknown) =>
+    v === '0' || v === '0.0' || v === '0.000' || parseFloat(String(v)) === 0;
+
+  Object.entries(DIMENSION_LABELS).forEach(([dimKey, meta]) => {
+    const val = (product as any)[dimKey] ||
+                (product.dimensions && (product.dimensions as any)[dimKey]) ||
+                (parsedSpecs && typeof parsedSpecs === 'object' && parsedSpecs[dimKey]);
+    if (val !== null && val !== undefined && String(val).trim() !== '' && !isZeroVal(val)) {
+      processed.add(dimKey);
+      entries.push({ key: dimKey, label: meta.label, short: meta.short, val: String(val) });
+    }
+  });
+
+  const source = product.dimensions || parsedSpecs;
+  if (source && typeof source === 'object') {
+    Object.entries(source).forEach(([rawKey, rawVal]) => {
+      const normalizedKey = rawKey.toLowerCase().replace(/[\s\-_.]/g, '');
+      const standardKey = DIMENSION_ALIASES[normalizedKey];
+      if (standardKey && !processed.has(standardKey)) {
+        const meta = DIMENSION_LABELS[standardKey];
+        if (meta && rawVal !== null && rawVal !== undefined && String(rawVal).trim() !== '' && !isZeroVal(rawVal)) {
+          processed.add(standardKey);
+          entries.push({ key: standardKey, label: meta.label, short: meta.short, val: String(rawVal) });
+        }
+      }
+    });
+  }
+
+  return entries;
+}
 
 // Formata obrigatoriamente como code-tagDimensao (ex: 0212-STD, 1724-STD, 1724-2X)
 export function getFullProductCode(code?: string, name?: string): { fullCode: string; tag: string } {
@@ -89,7 +168,8 @@ export function extractProductMeta(product: Product) {
   // Material
   let material = '';
   if (product.material && product.material.trim() && product.material.toLowerCase() !== 'diversos') {
-    material = product.material.trim().toUpperCase();
+    const rawMat = product.material.trim().toUpperCase();
+    material = rawMat === 'BR' ? 'BRONZE' : rawMat === 'FE' ? 'FERRO' : rawMat;
   }
   if (!material && parsedSpecs && typeof parsedSpecs === 'object') {
     for (const [k, v] of Object.entries(parsedSpecs)) {
@@ -168,42 +248,6 @@ export function extractProductMeta(product: Product) {
 }
 
 export const DimensionCard: React.FC<DimensionCardProps> = ({ product, navigate, onOpenDetail }) => {
-  const dimensionEntries: { key: string; label: string; short: string; val: string }[] = [];
-  const processedKeys = new Set<string>();
-
-  let parsedSpecs: any = product.specs;
-  if (typeof parsedSpecs === 'string') {
-    try { parsedSpecs = JSON.parse(parsedSpecs); } catch { parsedSpecs = {}; }
-  }
-
-  // Medidas padronizadas
-  Object.entries(DIMENSION_LABELS).forEach(([dimKey, meta]) => {
-    const val = (product as any)[dimKey] || 
-                (product.dimensions && (product.dimensions as any)[dimKey]) || 
-                (parsedSpecs && typeof parsedSpecs === 'object' && parsedSpecs[dimKey]);
-    const isZero = val === '0' || val === '0.0' || val === '0.000' || parseFloat(String(val)) === 0;
-    if (val !== null && val !== undefined && String(val).trim() !== '' && !isZero) {
-      processedKeys.add(dimKey);
-      dimensionEntries.push({ key: dimKey, label: meta.label, short: meta.short, val: String(val) });
-    }
-  });
-
-  const source = product.dimensions || parsedSpecs;
-  if (source && typeof source === 'object') {
-    Object.entries(source).forEach(([rawKey, rawVal]) => {
-      const normalizedKey = rawKey.toLowerCase().replace(/[\s\-_.]/g, '');
-      const standardKey = DIMENSION_ALIASES[normalizedKey];
-      if (standardKey && !processedKeys.has(standardKey)) {
-        const meta = DIMENSION_LABELS[standardKey];
-        const isZero = rawVal === '0' || rawVal === '0.0' || rawVal === '0.000' || parseFloat(String(rawVal)) === 0;
-        if (meta && rawVal !== null && rawVal !== undefined && String(rawVal).trim() !== '' && !isZero) {
-          processedKeys.add(standardKey);
-          dimensionEntries.push({ key: standardKey, label: meta.label, short: meta.short, val: String(rawVal) });
-        }
-      }
-    });
-  }
-
   const cleanTitle = getCleanProductName(product.name);
   const meta = extractProductMeta(product);
 
