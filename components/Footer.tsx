@@ -58,11 +58,11 @@ export const Footer: React.FC<FooterProps> = ({ navigate }) => {
               <li className="flex items-center gap-3">
                 <Phone size={18} className="text-termo-yellow shrink-0" />
                 <a
-                  href="tel:+551131221146"
+                  href="tel:+551231221146"
                   className="hover:text-white transition-colors"
-                  aria-label="Ligar para +55 (11) 3122-1146"
+                  aria-label="Ligar para +55 (12) 3122-1146"
                 >
-                  +55 (11) 3122-1146
+                  +55 (12) 3122-1146
                 </a>
               </li>
               <li className="flex items-center gap-3">
