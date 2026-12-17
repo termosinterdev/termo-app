@@ -10,25 +10,25 @@ const timelineData = [
   {
     year: '1953',
     title: 'A Fundação',
-    description: 'Início das atividades focadas em soluções inovadoras para a indústria brasileira, marcando o nascimento de uma tradição em metalurgia.',
-    image: 'https://images.unsplash.com/photo-1581091226825-a6a2a5aee158?auto=format&fit=crop&q=80&w=800'
+    description: 'Início da trajetória como empresa brasileira dedicada à metalurgia do pó, voltada à produção de pós metálicos não ferrosos de alta pureza, peças estruturais e mancais autolubrificantes para diversos setores da indústria.',
+    image: 'https://images.unsplash.com/photo-1535812725-2e83e78c84d6?q=80&w=1932&auto=format&fit=crop&ixlib=rb-4.1.0&ixid=NHwxMjA3fDA%3D'
   },
   {
     year: '1995',
     title: 'Evolução Tecnológica',
-    description: 'Adoção de novas tecnologias de sinterização importadas da Europa, elevando a qualidade dos produtos ao nível internacional.',
+    description: 'Combinação de tecnologia própria com avançadas técnicas do Brasil e da Europa, unindo ferramentaria própria, prensas especiais e fornos de atmosfera controlada para otimizar projetos, reduzir custos e oferecer suporte técnico pós-venda.',
     image: '/imagens/termoerosao.jpg'
   },
   {
     year: '2010',
     title: 'Expansão da Fábrica',
-    description: 'Inauguração da nossa estrutura de 100.000m² em Guaratinguetá (SP), consolidando nossa capacidade de produção em larga escala.',
+    description: 'Consolidação da unidade fabril em Guaratinguetá (SP), com 100.000 m² de área total e 10.000 m² de área construída, equipada com uma versátil planta de atomização para a produção de pós metálicos de elevada reprodutibilidade e peças sinterizadas.',
     image: 'https://images.unsplash.com/photo-1504917595217-d4dc5ebe6122?auto=format&fit=crop&q=80&w=800'
   },
   {
     year: 'Hoje',
     title: 'Liderança de Mercado',
-    description: 'Referência nacional em peças sinterizadas de alta complexidade e compromisso inabalável com a sustentabilidade.',
+    description: 'Atendimento aos setores automotivo, elétrico e industrial com controle sistemático de qualidade, capacitação contínua da equipe e prioridade ambiental, incluindo controle de particulados e reúso de água industrial.',
     image: '/imagens/termo1.jpg'
   }
 ];
@@ -39,7 +39,7 @@ const processesData = [
     title: 'Atomização',
     icon: <Droplets size={28} />,
     description: 'Processo fundamental onde o metal fundido é desintegrado em finas partículas de pó. Nossa planta versátil garante pós metálicos de altíssima pureza.',
-    image: 'https://images.unsplash.com/photo-1581092580497-e0d23cbdf1dc?auto=format&fit=crop&q=80&w=800',
+    image: 'public/imagens/atomizacao.jpg',
     number: '01'
   },
   {
@@ -47,7 +47,7 @@ const processesData = [
     title: 'Compactação',
     icon: <FactoryIcon size={28} />,
     description: 'O pó metálico é prensado em matrizes de alta precisão com toneladas de pressão. Isso define a forma e a densidade exata da peça estrutural.',
-    image: '/imagens/termo2.jpg',
+    image: 'public/imagens/compactacao.jpg',
     number: '02'
   },
   {
@@ -55,7 +55,7 @@ const processesData = [
     title: 'Sinterização',
     icon: <Zap size={28} />,
     description: 'As peças compactadas são aquecidas em fornos de atmosfera controlada a temperaturas logo abaixo do ponto de fusão, soldando as partículas e garantindo resistência mecânica.',
-    image: 'https://images.unsplash.com/photo-1504917595217-d4dc5ebe6122?auto=format&fit=crop&q=80&w=800',
+    image: 'public/imagens/sinterizacao.jpg',
     number: '03'
   },
   {
@@ -63,7 +63,7 @@ const processesData = [
     title: 'Acabamento e Usinagem',
     icon: <Cog size={28} />,
     description: 'Ajustes finos, impregnação de óleo (para mancais autolubrificantes) e usinagem de precisão para garantir tolerâncias micrométricas.',
-    image: 'https://images.unsplash.com/photo-1581092160562-40aa08e78837?auto=format&fit=crop&q=80&w=800',
+    image: 'public/imagens/usinagem.jpg',
     number: '04'
   }
 ];
