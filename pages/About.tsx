@@ -39,7 +39,7 @@ const processesData = [
     title: 'Atomização',
     icon: <Droplets size={28} />,
     description: 'Processo fundamental onde o metal fundido é desintegrado em finas partículas de pó. Nossa planta versátil garante pós metálicos de altíssima pureza.',
-    image: 'public/imagens/atomizacao.jpg',
+    image: '/imagens/atomizacao.jpg',
     number: '01'
   },
   {
@@ -47,7 +47,7 @@ const processesData = [
     title: 'Compactação',
     icon: <FactoryIcon size={28} />,
     description: 'O pó metálico é prensado em matrizes de alta precisão com toneladas de pressão. Isso define a forma e a densidade exata da peça estrutural.',
-    image: 'public/imagens/compactacao.jpg',
+    image: '/imagens/compactacao.jpg',
     number: '02'
   },
   {
@@ -55,7 +55,7 @@ const processesData = [
     title: 'Sinterização',
     icon: <Zap size={28} />,
     description: 'As peças compactadas são aquecidas em fornos de atmosfera controlada a temperaturas logo abaixo do ponto de fusão, soldando as partículas e garantindo resistência mecânica.',
-    image: 'public/imagens/sinterizacao.jpg',
+    image: '/imagens/sinterizacao.jpg',
     number: '03'
   },
   {
@@ -63,7 +63,7 @@ const processesData = [
     title: 'Acabamento e Usinagem',
     icon: <Cog size={28} />,
     description: 'Ajustes finos, impregnação de óleo (para mancais autolubrificantes) e usinagem de precisão para garantir tolerâncias micrométricas.',
-    image: 'public/imagens/usinagem.jpg',
+    image: '/imagens/usinagem.jpg',
     number: '04'
   }
 ];
